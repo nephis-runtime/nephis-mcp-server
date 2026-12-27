@@ -21,7 +21,7 @@ from .exceptions import (
 )
 from .sandbox import ExecResult, Sandbox
 
-__version__ = "1.1.1"
+__version__ = "1.1.5"
 __all__ = [
     "Client",
     "ThanatonClient",

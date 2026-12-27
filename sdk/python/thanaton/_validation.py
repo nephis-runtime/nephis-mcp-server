@@ -133,6 +133,8 @@ def _branch_payload(
     grants: Optional[List[str]] = None,
     lab_profile: Optional[str] = None,
     branch_name: Optional[str] = None,
+    auto_delete: Optional[bool] = None,
+    ttl_seconds: Optional[int] = None,
 ) -> Dict[str, Any]:
     _assert_isolation_mode(isolation_mode)
     _assert_execution_mode(execution_mode)
@@ -157,6 +159,14 @@ def _branch_payload(
         payload["grants"] = grants
     if norm_profile is not None:
         payload["lab_profile"] = norm_profile
+    if auto_delete is not None:
+        if not isinstance(auto_delete, bool):
+            raise ValueError(f"auto_delete must be a bool; got {auto_delete!r}.")
+        payload["auto_delete"] = auto_delete
+    if ttl_seconds is not None:
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or ttl_seconds < 0:
+            raise ValueError(f"ttl_seconds must be a non-negative integer; got {ttl_seconds!r}.")
+        payload["ttl_seconds"] = ttl_seconds
     return payload
 
 

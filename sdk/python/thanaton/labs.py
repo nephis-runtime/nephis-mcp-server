@@ -119,12 +119,28 @@ class LabsMixin:
         files_diff: Optional[Dict[str, Optional[str]]] = None,
         idempotency_key: Optional[str] = None,
         branch_name: Optional[str] = None,
+        auto_delete: Optional[bool] = None,
+        ttl_seconds: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Create a lab branch via POST /api/v1/labs/{id}/branches.
 
         grants may contain "fork_read" and/or "fork_grade".
+        Response includes lifecycle and duration billing metadata:
+        branch_kind, auto_delete, ttl_seconds, opened_at, expires_at,
+        branch_active_cr_per_min, branch_persistent_frozen_cr_per_min.
         """
-        payload = _branch_payload(name, parent_branch, isolation_mode, execution_mode, databases, grants, lab_profile=lab_profile, branch_name=branch_name)
+        payload = _branch_payload(
+            name,
+            parent_branch,
+            isolation_mode,
+            execution_mode,
+            databases,
+            grants,
+            lab_profile=lab_profile,
+            branch_name=branch_name,
+            auto_delete=auto_delete,
+            ttl_seconds=ttl_seconds,
+        )
         clean_diff = _validate_files_diff(files_diff)
         if clean_diff is not None:
             payload["files_diff"] = clean_diff
@@ -134,6 +150,23 @@ class LabsMixin:
             f"/api/v1/labs/{urllib.parse.quote(lab_id, safe='')}/branches",
             body=payload,
             headers=headers,
+        )
+
+    def delete_lab_branch(
+        self,
+        lab_id: str,
+        branch: str,
+    ) -> Dict[str, Any]:
+        """Delete a non-main lab branch via DELETE /api/v1/labs/{id}/branches/{branch}."""
+        clean_lab_id = str(lab_id or "").strip()
+        if not clean_lab_id:
+            raise ValueError("lab_id is required")
+        clean_branch = str(branch or "").strip()
+        if not clean_branch or clean_branch.lower() == "main":
+            raise ValueError("valid non-main branch name is required")
+        return self._request(
+            "DELETE",
+            f"/api/v1/labs/{urllib.parse.quote(clean_lab_id, safe='')}/branches/{urllib.parse.quote(clean_branch, safe='')}",
         )
 
     def reset_lab_branch(

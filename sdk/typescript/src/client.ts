@@ -254,7 +254,7 @@ export class ThanatonClient {
     // /v1/sandboxes/wal/rewind is a real tenant-callable Thanaton CP route
     // (server.go handleSandboxWALRewind), so it is NOT blocked here.
     const alwaysBlocked = ["/v1/admin/autofreeze/stats", "/api/v1/health/dual-probe"].some((p) => pathOnly === p || pathOnly.startsWith(p + "/"));
-    const isAdminPath = pathOnly.startsWith("/api/v1/admin/") || pathOnly.startsWith("/api/v1/metrics/fleet/") || pathOnly.startsWith("/v1/admin/");
+    const isAdminPath = pathOnly.startsWith("/api/v1/admin/") || pathOnly.startsWith("/api/v1/metrics/fleet/") || pathOnly.startsWith("/v1/admin/") || pathOnly.startsWith("/v1/internal/admin/");
     const hasAdminSecret = !!(extraHeaders?.["X-Admin-Secret"] || extraHeaders?.["X-Admin-Key"]);
     if (alwaysBlocked || (isAdminPath && !hasAdminSecret)) {
       throw new ThanatonError(`Capability '${pathOnly}' is not enabled on the current deployment for tenant credentials; no operation was performed. Admin paths require an admin secret.`);
@@ -624,6 +624,10 @@ export class ThanatonClient {
 
   async createLabBranch(labId: string, options: import("./types.js").CreateLabBranchOptions = {}): Promise<import("./types.js").BranchCreateResult> {
     return labsHelpers.createLabBranch(this, labId, options);
+  }
+
+  async deleteLabBranch(labId: string, branch: string): Promise<import("./types.js").BranchDeleteResult> {
+    return labsHelpers.deleteLabBranch(this, labId, branch);
   }
 
   async resetLabBranch(labId: string, branch: string, options: import("./types.js").LabResetOptions = {}): Promise<import("./types.js").LabResetResult> {

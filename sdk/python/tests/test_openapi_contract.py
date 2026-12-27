@@ -30,7 +30,10 @@ class TestPythonSDKOpenAPI31Contract(unittest.TestCase):
 
         class RecordingClient(Client):
             def _request(self, method, path, body=None, extra_headers=None, **kwargs):
-                captured.append((method.lower(), path, body, extra_headers))
+                merged = dict(kwargs.get("headers") or {})
+                if extra_headers:
+                    merged.update(extra_headers)
+                captured.append((method.lower(), path, body, merged or None))
                 return {"ok": True}
 
         c = RecordingClient(api_key="mrd_live_contract_test", base_url="http://127.0.0.1:8080")

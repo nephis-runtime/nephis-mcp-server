@@ -54,7 +54,7 @@ from nephis.webhooks import (
     verify_webhook_signature,
 )
 
-__version__ = "1.1.1"
+__version__ = "1.1.5"
 
 # Canonical NEPHIS aliases
 NephisError = ThanatonError

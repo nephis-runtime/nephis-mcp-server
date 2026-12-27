@@ -29,6 +29,7 @@ import {
   ALLOWED_FRONTEND_MODES,
   ALLOWED_LAB_PROFILES,
   buildCreateLabBranchRequest,
+  buildDeleteLabBranchRequest,
   buildFreezeLabBranchRequest,
   buildGradeLabBranchRequest,
   buildResetLabBranchRequest,
@@ -1124,7 +1125,7 @@ export const THANATON_TOOLS: Tool[] = [
   {
     name: "thanaton_create_lab_branch",
     description:
-      "Create an isolated Course-Lab or Practical Exam branch via POST /api/v1/labs/{id}/branches. Supports lab_profile (browser_zero, request_pooled, checkpoint_lean, dedicated), selective Mnemon databases, grants, relative-path files_diff, and idle_freeze_seconds.",
+      "Create an isolated Course-Lab or Practical Exam branch via POST /api/v1/labs/{id}/branches. Supports auto_delete (default true; false for persistent branches), ttl_seconds (default 1800s when auto_delete=true), lab_profile, selective Mnemon databases, grants, relative-path files_diff, and idle_freeze_seconds. Returns lifecycle & billing rate fields (branch_kind, auto_delete, ttl_seconds, opened_at, expires_at, branch_active_cr_per_min, branch_persistent_frozen_cr_per_min).",
     inputSchema: {
       type: "object",
       properties: {
@@ -1218,11 +1219,15 @@ export const THANATON_TOOLS: Tool[] = [
           type: "string",
           description: "Optional RFC3339 UTC expiry timestamp for automatic reaping",
         },
+        auto_delete: {
+          type: "boolean",
+          description: "Auto-delete this cloned branch when its TTL expires (default true; set false for a persistent branch with no default TTL)",
+        },
         ttl_seconds: {
           type: "integer",
-          minimum: 60,
+          minimum: 0,
           maximum: 2592000,
-          description: "Optional branch TTL in seconds (60-2592000)",
+          description: "Optional branch TTL in seconds (0-2592000; 0 uses default 1800s when auto_delete=true, or no expiry when auto_delete=false)",
         },
         env: {
           type: "object",
@@ -1232,6 +1237,22 @@ export const THANATON_TOOLS: Tool[] = [
         idempotency_key: { type: "string", description: "Optional Idempotency-Key header for safe retries" },
       },
       required: ["lab_id"],
+    },
+  },
+  {
+    name: "thanaton_delete_lab_branch",
+    description:
+      "Delete a non-main Course-Lab or Practical Exam branch and its paired Mnemon DB branches via DELETE /api/v1/labs/{id}/branches/{branch}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        lab_id: { type: "string", description: "Target course lab ID" },
+        branch: { type: "string", description: "Target non-main lab branch name or ID to delete (aliases: branch_name, branch_id)" },
+        branch_name: { type: "string", description: "Alias for branch" },
+        branch_id: { type: "string", description: "Alias for branch" },
+        idempotency_key: { type: "string", description: "Optional Idempotency-Key header for safe retries" },
+      },
+      required: ["lab_id", "branch"],
     },
   },
   {
@@ -2473,6 +2494,15 @@ export async function handleThanatonTool(
 
     case "thanaton_create_lab_branch": {
       const built = buildCreateLabBranchRequest((args || {}) as Record<string, unknown>);
+      if (built.error || !built.request) {
+        return { content: [{ type: "text", text: built.error || "Error: invalid arguments." }], isError: true };
+      }
+      const res = await dispatchCourseLabRequest(built.request);
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+    }
+
+    case "thanaton_delete_lab_branch": {
+      const built = buildDeleteLabBranchRequest((args || {}) as Record<string, unknown>);
       if (built.error || !built.request) {
         return { content: [{ type: "text", text: built.error || "Error: invalid arguments." }], isError: true };
       }

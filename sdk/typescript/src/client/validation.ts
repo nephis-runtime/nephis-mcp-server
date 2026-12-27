@@ -67,6 +67,15 @@ export function buildBranchPayload(options: import("../types.js").CreateBranchOp
   if (options.databases !== undefined) payload.databases = options.databases;
   if (options.grants !== undefined) payload.grants = options.grants;
   if (labProfile !== undefined) payload.lab_profile = labProfile;
+  const autoDelete = options.autoDelete ?? (options as any).auto_delete;
+  if (autoDelete !== undefined) payload.auto_delete = Boolean(autoDelete);
+  const ttlSeconds = options.ttlSeconds ?? (options as any).ttl_seconds;
+  if (ttlSeconds !== undefined) {
+    if (typeof ttlSeconds !== "number" || !Number.isFinite(ttlSeconds) || !Number.isInteger(ttlSeconds) || ttlSeconds < 0) {
+      throw new ThanatonError("ttl_seconds must be a non-negative integer");
+    }
+    payload.ttl_seconds = ttlSeconds;
+  }
   if ((options as any).targetLsn !== undefined) payload.target_lsn = (options as any).targetLsn;
   if ((options as any).target_lsn !== undefined) payload.target_lsn = (options as any).target_lsn;
   return payload;

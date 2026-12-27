@@ -79,7 +79,7 @@ const GRANT_SCOPE_SET = new Set<string>(ALLOWED_GRANT_SCOPES);
 
 export interface CourseLabHttpRequest {
   service: "thanaton" | "gateway" | "mnemon";
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "DELETE";
   endpoint: string;
   headers: Record<string, string>;
   body?: Record<string, unknown>;
@@ -602,10 +602,14 @@ export function buildCreateLabBranchRequest(
     return { error: "Error: 'auto_start' must be a boolean." };
   }
 
+  if (args.auto_delete !== undefined && typeof args.auto_delete !== "boolean") {
+    return { error: "Error: 'auto_delete' must be a boolean." };
+  }
+
   const idleCheck = validateBoundedInteger(args.idle_freeze_seconds, "idle_freeze_seconds", 0, 86400);
   if (idleCheck.error) return { error: idleCheck.error };
 
-  const ttlCheck = validateBoundedInteger(args.ttl_seconds, "ttl_seconds", 60, 2592000);
+  const ttlCheck = validateBoundedInteger(args.ttl_seconds, "ttl_seconds", 0, 2592000);
   if (ttlCheck.error) return { error: ttlCheck.error };
 
   const expiresCheck = validateRfc3339Timestamp(args.expires_at, "expires_at");
@@ -641,6 +645,7 @@ export function buildCreateLabBranchRequest(
   if (seedMysqlCheck.value !== undefined) body.seed_mysql_sql = seedMysqlCheck.value;
   if (storageKeyCheck.value !== undefined) body.starter_archive_storage_key = storageKeyCheck.value;
   if (args.auto_start !== undefined) body.auto_start = args.auto_start;
+  if (args.auto_delete !== undefined) body.auto_delete = args.auto_delete;
   // Omit idle_freeze_seconds when omitted or 0 so backend resolves 30s/60s/180s by org tier
   if (idleCheck.value !== undefined && idleCheck.value > 0) {
     body.idle_freeze_seconds = idleCheck.value;
@@ -659,6 +664,41 @@ export function buildCreateLabBranchRequest(
       endpoint: `/api/v1/labs/${encodeURIComponent(labIdCheck.value)}/branches`,
       headers,
       body,
+    },
+  };
+}
+
+export function buildDeleteLabBranchRequest(
+  args: Record<string, unknown>
+): { request?: CourseLabHttpRequest; error?: string } {
+  const labIdCheck = validateProjectIdentifier(args.lab_id, "lab_id");
+  if (labIdCheck.error || !labIdCheck.value) {
+    return { error: labIdCheck.error };
+  }
+
+  const branchCheck = validateProjectIdentifier(
+    args.branch ?? args.branch_id ?? args.branch_name,
+    "branch"
+  );
+  if (branchCheck.error || !branchCheck.value) {
+    return { error: branchCheck.error };
+  }
+  if (branchCheck.value.toLowerCase() === "main") {
+    return { error: "Error: cannot delete primary 'main' branch." };
+  }
+
+  const idemCheck = validateIdempotencyKey(args.idempotency_key);
+  if (idemCheck.error) return { error: idemCheck.error };
+
+  const headers: Record<string, string> = {};
+  if (idemCheck.value) headers["Idempotency-Key"] = idemCheck.value;
+
+  return {
+    request: {
+      service: "thanaton",
+      method: "DELETE",
+      endpoint: `/api/v1/labs/${encodeURIComponent(labIdCheck.value)}/branches/${encodeURIComponent(branchCheck.value)}`,
+      headers,
     },
   };
 }

@@ -15,6 +15,7 @@ export {
   ALLOWED_LAB_PROFILES,
   buildAutofreezeRequest,
   buildCreateLabBranchRequest,
+  buildDeleteLabBranchRequest,
   buildFreezeLabBranchRequest,
   buildGradeLabBranchRequest,
   buildResetLabBranchRequest,
@@ -43,6 +44,7 @@ export type {
 
 export const COURSE_LAB_TOOL_NAMES = [
   "thanaton_create_lab_branch",
+  "thanaton_delete_lab_branch",
   "thanaton_reset_lab_branch",
   "thanaton_grade_lab_branch",
   "thanaton_freeze_lab_branch",

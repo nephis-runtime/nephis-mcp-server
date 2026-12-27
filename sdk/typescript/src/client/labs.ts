@@ -116,6 +116,25 @@ export async function createLabBranch(client: ThanatonClient, labId: string, opt
   );
 }
 
+export async function deleteLabBranch(
+  client: ThanatonClient,
+  labId: string,
+  branch: string
+): Promise<import("../types.js").BranchDeleteResult> {
+  const cleanLabId = String(labId || "").trim();
+  if (!cleanLabId) {
+    throw new ThanatonError("labId is required");
+  }
+  const cleanBranch = String(branch || "").trim();
+  if (!cleanBranch || cleanBranch.toLowerCase() === "main") {
+    throw new ThanatonError("valid non-main branch name is required");
+  }
+  return client.request<import("../types.js").BranchDeleteResult>(
+    "DELETE",
+    `/api/v1/labs/${encodeURIComponent(cleanLabId)}/branches/${encodeURIComponent(cleanBranch)}`
+  );
+}
+
 export async function resetLabBranch(client: ThanatonClient, labId: string, branch: string, options: import("../types.js").LabResetOptions = {}): Promise<import("../types.js").LabResetResult> {
   const payload: Record<string, any> = { ...options };
   if (options.hard !== undefined) payload.hard = Boolean(options.hard);

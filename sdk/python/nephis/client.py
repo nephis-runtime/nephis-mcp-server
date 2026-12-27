@@ -201,6 +201,9 @@ class LabsFacade:
     def create_branch(self, lab_id: str, *args: Any, **kwargs: Any) -> Dict[str, Any]:
         return self._client.create_lab_branch(lab_id, *args, **kwargs)
 
+    def delete_branch(self, lab_id: str, branch: str) -> Dict[str, Any]:
+        return self._client.delete_lab_branch(lab_id, branch)
+
     def reset(self, lab_id: str, *args: Any, **kwargs: Any) -> Dict[str, Any]:
         return self._client.reset_lab_branch(lab_id, *args, **kwargs)
 

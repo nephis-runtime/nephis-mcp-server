@@ -77,7 +77,11 @@ class AdminOpsMixin:
             or os.environ.get("THANATON_ADMIN_SECRET", "").strip()
             or os.environ.get("X_ADMIN_SECRET", "").strip()
         )
-        return {"X-Admin-Secret": secret, "X-Admin-Key": secret} if secret else {}
+        if not secret:
+            raise PermissionError(
+                "Admin secret is required for admin operations (pass admin_secret or set NEPHIS_ADMIN_SECRET)."
+            )
+        return {"X-Admin-Secret": secret, "X-Admin-Key": secret}
 
     def get_admin_waf_pow(self, admin_secret: Optional[str] = None) -> Dict[str, Any]:
         """Inspect gateway WAF Proof-of-Work difficulty (GET /v1/internal/admin/waf/pow-difficulty)."""

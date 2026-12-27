@@ -252,7 +252,7 @@ class AgentEnvManager:
     def delete(self, env_id: str) -> Dict[str, Any]:
         if not env_id or not env_id.strip():
             raise ValueError("env_id is required")
-        return self.client._request(
+        return self._client._request(
             "DELETE",
             f"/v1/agent-env/{urllib.parse.quote(env_id, safe='')}",
         )

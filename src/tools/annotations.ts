@@ -186,6 +186,7 @@ const EXPLICIT_ANNOTATIONS: Record<string, McpToolAnnotations> = {
   thanaton_manage_log_drains: WRITE_NON_DESTRUCTIVE_IDEMPOTENT,
   thanaton_reset_workspace: DESTRUCTIVE_IDEMPOTENT,
   thanaton_create_lab_branch: WRITE_NON_DESTRUCTIVE_NON_IDEMPOTENT,
+  thanaton_delete_lab_branch: DESTRUCTIVE_IDEMPOTENT,
   thanaton_reset_lab_branch: DESTRUCTIVE_IDEMPOTENT,
   thanaton_grade_lab_branch: EXEC_OPEN_WORLD,
   thanaton_freeze_lab_branch: WRITE_NON_DESTRUCTIVE_IDEMPOTENT,

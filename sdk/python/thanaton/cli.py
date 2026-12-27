@@ -155,6 +155,20 @@ def cmd_up(args):
         if env_vars:
             kwargs["env"] = env_vars
         sbx = client.sandboxes.create(**kwargs)
+        if getattr(args, "json", False) or os.environ.get("NEPHIS_JSON") == "1":
+            print(json.dumps({
+                "id": sbx.id,
+                "sandbox_id": sbx.id,
+                "tenant_id": sbx.tenant_id,
+                "runtime": sbx.runtime,
+                "box_id": sbx.box_id,
+                "state": sbx.state,
+                "has_db": sbx.has_db,
+                "db_port": sbx.db_port,
+                "cgroup_path": sbx.cgroup_path,
+                "boot_duration_ms": sbx.boot_duration_ms,
+            }))
+            return
         print(f"\n[+] Sandbox booted successfully in {sbx.boot_duration_ms:.2f}ms!")
         headers = ["PROPERTY", "VALUE"]
         rows = [
@@ -1376,127 +1390,102 @@ def cmd_scaling(args):
 
 def cmd_billing(args):
     client = get_client()
-    base_url = client.base_url
-    headers = {
-        "Content-Type": "application/json",
-        "User-Agent": "Thanaton-CLI/2.0 (Windows NT 10.0; Win64; x64)"
-    }
-    if client.api_key:
-        headers["Authorization"] = f"Bearer {client.api_key}"
-        headers["X-API-Key"] = client.api_key
+    json_mode = getattr(args, "json", False) or os.environ.get("NEPHIS_JSON") == "1"
 
-    if args.action == "wallet":
-        req = urllib.request.Request(f"{base_url}/api/v1/billing/wallet", headers=headers, method="GET")
-        try:
-            with urllib.request.urlopen(req, timeout=15, context=_DEFAULT_SSL_CTX) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                print("=" * 60)
-                print(" NEPHIS CLOUD PLATFORM: DEVELOPER BILLING WALLET")
-                print("=" * 60)
-                print(f"Tenant ID:         {data.get('tenant_id')}")
-                print(f"Organization:      {data.get('tier_name')}")
-                print(f"Current Tier:      {str(data.get('tier')).upper()}")
-                print(f"Billing Status:    {str(data.get('billing_status', 'active')).upper()}")
-                print(f"Wallet Balance:    ${data.get('balance_usd', 0.0):.2f} USD")
-                print(f"Compute Credits:   {data.get('credits_balance', 0):,} credits ($0.0002/credit)")
-                print(f"Max RAM per VM:    {data.get('max_memory_mb')} MB")
-                print(f"Max vCPUs:         {data.get('max_vcpu')}")
-                print(f"Max Projects:      {data.get('max_projects')}")
-                print(f"Idle Timeout:      {data.get('idle_timeout_seconds')}s ({'Always-On Enabled' if data.get('idle_timeout_seconds') == 0 else 'Scale-to-Zero'})")
-                print(f"Custom Domains:    {'Enabled' if data.get('allow_custom_domains') else 'Disabled'}")
-                print("=" * 60)
-        except urllib.error.HTTPError as e:
-            err = e.read().decode("utf-8", errors="replace")
-            print(f"[!] Failed to fetch wallet ({e.code}): {err}", file=sys.stderr)
-            sys.exit(1)
+    try:
+        if args.action == "wallet":
+            data = client._request("GET", "/api/v1/billing/wallet")
+            if json_mode:
+                print(json.dumps(data, indent=2, sort_keys=True))
+                return
+            print("=" * 60)
+            print(" NEPHIS CLOUD PLATFORM: DEVELOPER BILLING WALLET")
+            print("=" * 60)
+            print(f"Tenant ID:         {data.get('tenant_id')}")
+            print(f"Organization:      {data.get('tier_name')}")
+            print(f"Current Tier:      {str(data.get('tier')).upper()}")
+            print(f"Billing Status:    {str(data.get('billing_status', 'active')).upper()}")
+            print(f"Wallet Balance:    ${data.get('balance_usd', 0.0):.2f} USD")
+            _bal = data.get('balance_credits', data.get('credits', data.get('credits_balance', 0)))
+            print(f"Compute Credits:   {_bal:,} credits ($0.0002/credit)")
+            print(f"Max RAM per Sandbox: {data.get('max_memory_mb')} MB")
+            print(f"Max vCPUs:         {data.get('max_vcpu')}")
+            print(f"Max Projects:      {data.get('max_projects')}")
+            print(f"Idle Timeout:      {data.get('idle_timeout_seconds')}s ({'Always-On Enabled' if data.get('idle_timeout_seconds') == 0 else 'Scale-to-Zero'})")
+            print(f"Custom Domains:    {'Enabled' if data.get('allow_custom_domains') else 'Disabled'}")
+            print("=" * 60)
 
-    elif args.action == "topup":
-        req_body = json.dumps({"amount_usd": args.amount}).encode("utf-8")
-        req = urllib.request.Request(f"{base_url}/api/v1/billing/topup", data=req_body, headers=headers, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=15, context=_DEFAULT_SSL_CTX) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                print(f"[OK] {data.get('message')}")
-                print(f" New Wallet Balance: ${data.get('new_balance_usd', 0.0):.2f} USD")
-                print(f" Credits Added:      +{data.get('credits_added', 0):,} credits")
-                print(f" Total Credits:       {data.get('total_credits', 0):,} credits")
-        except urllib.error.HTTPError as e:
-            err = e.read().decode("utf-8", errors="replace")
-            print(f"[!] Top-up failed ({e.code}): {err}", file=sys.stderr)
-            sys.exit(1)
+        elif args.action == "topup":
+            data = client._request("POST", "/api/v1/billing/topup", body={"amount_usd": args.amount})
+            if json_mode:
+                print(json.dumps(data, indent=2, sort_keys=True))
+                return
+            print(f"[OK] {data.get('message')}")
+            print(f" New Wallet Balance: ${data.get('new_balance_usd', 0.0):.2f} USD")
+            print(f" Credits Added:      +{data.get('credits_added', 0):,} credits")
+            print(f" Total Credits:       {data.get('total_credits', 0):,} credits")
 
-    elif args.action == "plans":
-        req = urllib.request.Request(f"{base_url}/api/v1/billing/plans", headers=headers, method="GET")
-        try:
-            with urllib.request.urlopen(req, timeout=15, context=_DEFAULT_SSL_CTX) as resp:
-                raw_plans = json.loads(resp.read().decode("utf-8"))
-                plans = raw_plans if isinstance(raw_plans, list) else raw_plans.get("plans", [])
-                headers_tbl = ["PLAN ID", "NAME", "PRICE", "RAM", "vCPUs", "BOOTS/MO"]
-                rows = []
-                for p in plans:
-                    if not isinstance(p, dict):
-                        continue
-                    price_str = f"${p.get('price_usd', 0.0):.2f}/{p.get('interval', 'mo')}" if p.get('price_usd', 0) > 0 else "FREE"
-                    rows.append([
-                        p.get("id"),
-                        p.get("name"),
-                        price_str,
-                        f"{p.get('max_memory_mb', p.get('ram_gb', 0))} MB",
-                        str(p.get("vcpus", 1)),
-                        str(p.get("boots_month", "Not published")),
-                    ])
-                print_table(headers_tbl, rows)
-        except urllib.error.HTTPError as e:
-            err = e.read().decode("utf-8", errors="replace")
-            print(f"[!] Failed to fetch plans ({e.code}): {err}", file=sys.stderr)
-            sys.exit(1)
+        elif args.action == "plans":
+            raw_plans = client._request("GET", "/api/v1/billing/plans")
+            if json_mode:
+                print(json.dumps(raw_plans, indent=2, sort_keys=True))
+                return
+            plans = raw_plans if isinstance(raw_plans, list) else raw_plans.get("plans", [])
+            headers_tbl = ["PLAN ID", "NAME", "PRICE", "RAM", "vCPUs", "BOOTS/MO"]
+            rows = []
+            for p in plans:
+                if not isinstance(p, dict):
+                    continue
+                price_str = f"${p.get('price_usd', 0.0):.2f}/{p.get('interval', 'mo')}" if p.get('price_usd', 0) > 0 else "FREE"
+                rows.append([
+                    p.get("id"),
+                    p.get("name"),
+                    price_str,
+                    f"{p.get('max_memory_mb', p.get('ram_gb', 0))} MB",
+                    str(p.get("vcpus", 1)),
+                    str(p.get("boots_month", "Not published")),
+                ])
+            print_table(headers_tbl, rows)
 
-    elif args.action == "checkout":
-        payload = {"plan": args.plan}
-        req_body = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(f"{base_url}/api/v1/billing/checkout", data=req_body, headers=headers, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=15, context=_DEFAULT_SSL_CTX) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                print(f"[OK] Stripe Checkout Session Generated:")
-                print(f" Session ID:  {data.get('session_id')}")
-                print(f" Plan:        {data.get('plan')}")
-                print(f" Amount:      ${(data.get('amount_cents', 0) / 100.0):.2f} {str(data.get('currency')).upper()}")
-                print(f" Mode:        {data.get('mode')}")
-                print(f"\n[+] Complete payment at checkout URL:")
-                print(f"    {data.get('checkout_url')}")
-        except urllib.error.HTTPError as e:
-            err = e.read().decode("utf-8", errors="replace")
-            print(f"[!] Checkout session creation failed ({e.code}): {err}", file=sys.stderr)
-            sys.exit(1)
+        elif args.action == "checkout":
+            data = client._request("POST", "/api/v1/billing/checkout", body={"plan": args.plan})
+            if json_mode:
+                print(json.dumps(data, indent=2, sort_keys=True))
+                return
+            print(f"[OK] Stripe Checkout Session Generated:")
+            print(f" Session ID:  {data.get('session_id')}")
+            print(f" Plan:        {data.get('plan')}")
+            print(f" Amount:      ${(data.get('amount_cents', 0) / 100.0):.2f} {str(data.get('currency')).upper()}")
+            print(f" Mode:        {data.get('mode')}")
+            print(f"\n[+] Complete payment at checkout URL:")
+            print(f"    {data.get('checkout_url')}")
 
-    elif args.action == "invoices":
-        req = urllib.request.Request(f"{base_url}/api/v1/billing/invoices", headers=headers, method="GET")
-        try:
-            with urllib.request.urlopen(req, timeout=15, context=_DEFAULT_SSL_CTX) as resp:
-                raw_inv = json.loads(resp.read().decode("utf-8"))
-                invoices = raw_inv if isinstance(raw_inv, list) else raw_inv.get("invoices", [])
-                if not invoices:
-                    print("No invoices found.")
-                    return
-                headers_tbl = ["INVOICE #", "AMOUNT", "STATUS", "METHOD", "DATE", "NOTES"]
-                rows = []
-                for inv in invoices:
-                    amount_str = f"${(inv.get('amount_cents', 0) / 100.0):.2f} {inv.get('currency', 'USD')}"
-                    paid_date = str(inv.get("paid_at", inv.get("created_at", "")))[:19]
-                    rows.append([
-                        inv.get("invoice_number", inv.get("id")),
-                        amount_str,
-                        str(inv.get("status")).upper(),
-                        inv.get("payment_method", "stripe"),
-                        paid_date,
-                        inv.get("notes", ""),
-                    ])
-                print_table(headers_tbl, rows)
-        except urllib.error.HTTPError as e:
-            err = e.read().decode("utf-8", errors="replace")
-            print(f"[!] Failed to fetch invoices ({e.code}): {err}", file=sys.stderr)
-            sys.exit(1)
+        elif args.action == "invoices":
+            raw_inv = client._request("GET", "/api/v1/billing/invoices")
+            if json_mode:
+                print(json.dumps(raw_inv, indent=2, sort_keys=True))
+                return
+            invoices = raw_inv if isinstance(raw_inv, list) else raw_inv.get("invoices", [])
+            if not invoices:
+                print("No invoices found.")
+                return
+            headers_tbl = ["INVOICE #", "AMOUNT", "STATUS", "METHOD", "DATE", "NOTES"]
+            rows = []
+            for inv in invoices:
+                amount_str = f"${(inv.get('amount_cents', 0) / 100.0):.2f} {inv.get('currency', 'USD')}"
+                paid_date = str(inv.get("paid_at", inv.get("created_at", "")))[:19]
+                rows.append([
+                    inv.get("invoice_number", inv.get("id")),
+                    amount_str,
+                    str(inv.get("status")).upper(),
+                    inv.get("payment_method", "stripe"),
+                    paid_date,
+                    inv.get("notes", ""),
+                ])
+            print_table(headers_tbl, rows)
+    except Exception as e:
+        print(f"[!] Billing {args.action} failed: {e}", file=sys.stderr)
+        sys.exit(1)
 
 
 def cmd_snapshot(args):
@@ -1800,21 +1789,29 @@ EXAMPLES:
     p_billing = subparsers.add_parser("billing", help="Manage wallet balance, subscriptions, and credit packs")
     p_billing_sub = p_billing.add_subparsers(dest="action", required=True)
     p_bill_wallet = p_billing_sub.add_parser("wallet", help="Check current wallet balance, tier, and quotas")
+    p_bill_wallet.add_argument("--json", action="store_true", help="Print the response as JSON")
     p_bill_plans = p_billing_sub.add_parser("plans", help="List available subscription plans and credit packs")
+    p_bill_plans.add_argument("--json", action="store_true", help="Print the response as JSON")
     p_bill_topup = p_billing_sub.add_parser("topup", help="Add funds to developer wallet")
     p_bill_topup.add_argument("amount", type=float, help="Amount in USD to top up (e.g. 15.00)")
+    p_bill_topup.add_argument("--json", action="store_true", help="Print the response as JSON")
     p_bill_checkout = p_billing_sub.add_parser("checkout", help="Create Stripe checkout session for plan or credits")
     p_bill_checkout.add_argument("plan", choices=["tier_indie", "tier_pro", "tier_enterprise", "credits_5", "credits_10", "credits_25", "credits_50", "credits_100k"], help="Plan identifier")
+    p_bill_checkout.add_argument("--json", action="store_true", help="Print the response as JSON")
     p_bill_inv = p_billing_sub.add_parser("invoices", help="List invoice payment history")
+    p_bill_inv.add_argument("--json", action="store_true", help="Print the response as JSON")
     p_billing.set_defaults(func=cmd_billing)
 
     # balance (alias for billing wallet)
     p_balance = subparsers.add_parser("balance", help="Display developer wallet balance, remaining compute credits, and tier")
-    p_balance.set_defaults(func=lambda args: cmd_billing(argparse.Namespace(action="wallet")))
+    p_balance.add_argument("--json", action="store_true", help="Print the response as JSON")
+    p_balance.set_defaults(func=lambda args: cmd_billing(argparse.Namespace(action="wallet", json=getattr(args, "json", False))))
     p_wallet = subparsers.add_parser("wallet", help="Display developer wallet balance, remaining compute credits, and tier")
-    p_wallet.set_defaults(func=lambda args: cmd_billing(argparse.Namespace(action="wallet")))
+    p_wallet.add_argument("--json", action="store_true", help="Print the response as JSON")
+    p_wallet.set_defaults(func=lambda args: cmd_billing(argparse.Namespace(action="wallet", json=getattr(args, "json", False))))
     p_invoices = subparsers.add_parser("invoices", help="List invoice payment history and credit deductions")
-    p_invoices.set_defaults(func=lambda args: cmd_billing(argparse.Namespace(action="invoices")))
+    p_invoices.add_argument("--json", action="store_true", help="Print the response as JSON")
+    p_invoices.set_defaults(func=lambda args: cmd_billing(argparse.Namespace(action="invoices", json=getattr(args, "json", False))))
 
     # env
     p_env = subparsers.add_parser("env", help="Manage project environment variables")

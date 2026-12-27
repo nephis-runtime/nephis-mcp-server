@@ -70,6 +70,22 @@ export class Sandbox {
     this.lastActiveAt = meta.last_active_at;
   }
 
+  /** Serialize sandbox metadata cleanly without the circular ThanatonClient reference. */
+  toJSON(): Record<string, unknown> {
+    return {
+      id: this.id,
+      tenant_id: this.tenantId,
+      runtime: this.runtime,
+      state: this.state,
+      has_db: this.hasDb,
+      db_port: this.dbPort,
+      db_url: this.dbUrl,
+      boot_duration_ms: this.bootDurationMs,
+      created_at: this.createdAt,
+      last_active_at: this.lastActiveAt,
+    };
+  }
+
   /**
    * Execute an arbitrary shell command inside this sandbox. Returns stdout, stderr, exit code, and provider-reported duration.
    *

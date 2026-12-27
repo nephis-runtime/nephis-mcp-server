@@ -151,6 +151,7 @@ export const ENABLED_TOOLS = new Set<string>([
   "mnemon_project_redis_command",
   // Course Labs, Practical Exam Grading, Diff-Backed Autofreeze & Mnemon Warm Schema Pool
   "thanaton_create_lab_branch",
+  "thanaton_delete_lab_branch",
   "thanaton_reset_lab_branch",
   "thanaton_grade_lab_branch",
   "thanaton_freeze_lab_branch",

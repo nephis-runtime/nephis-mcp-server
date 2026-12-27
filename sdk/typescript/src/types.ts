@@ -134,6 +134,14 @@ export interface CreateBranchOptions {
   labProfile?: LabProfile;
   /** Snake-case alias for labProfile. */
   lab_profile?: LabProfile;
+  /** Auto-delete this cloned branch when its TTL expires (default true on backend). */
+  autoDelete?: boolean;
+  /** Snake-case alias for autoDelete. */
+  auto_delete?: boolean;
+  /** Branch TTL in seconds before the reaper deletes it (default 1800 when auto_delete=true). */
+  ttlSeconds?: number;
+  /** Snake-case alias for ttlSeconds. */
+  ttl_seconds?: number;
   [key: string]: any;
 }
 
@@ -144,6 +152,13 @@ export interface BranchCreateResult {
   branch?: string;
   branch_name?: string;
   lab_id?: string;
+  branch_kind?: "base" | "ephemeral" | "persistent" | string;
+  auto_delete?: boolean;
+  ttl_seconds?: number;
+  opened_at?: string;
+  expires_at?: string | null;
+  branch_active_cr_per_min?: number;
+  branch_persistent_frozen_cr_per_min?: number;
   lab_profile?: LabProfile | string;
   isolation_mode?: IsolationMode | string;
   execution_mode?: string;
@@ -151,6 +166,13 @@ export interface BranchCreateResult {
   domain?: string;
   db_bindings?: DatabaseBinding[];
   service_branches?: Array<Record<string, any>>;
+  [key: string]: any;
+}
+
+export interface BranchDeleteResult {
+  lab_id?: string;
+  branch?: string;
+  status?: string;
   [key: string]: any;
 }
 

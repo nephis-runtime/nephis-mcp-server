@@ -306,16 +306,16 @@ class TestCrossLayerStaticContracts(unittest.TestCase):
             self.assertEqual(parens, 0, f"{rel}: unbalanced parens ({parens})")
 
     def test_portal_fixes_in_place(self):
-        pg = (REPO_ROOT / "new-portal-v2/eschaton/src/app/playground/page.tsx").read_text(encoding="utf-8")
-        self.assertNotIn("l.name.split('')[0]", pg)
-        self.assertIn("l.name.split(' ')[0]", pg)
-        self.assertIn("/playground/fork-lab?grant=", pg)
-
-        piston = (REPO_ROOT / "new-portal-v2/eschaton/src/app/compare/piston/page.tsx").read_text(encoding="utf-8")
-        self.assertNotIn('"suite": "Void"', piston)
-
-        apex = (REPO_ROOT / "new-portal-v2/eschaton/src/app/playground/apex/page.tsx").read_text(encoding="utf-8")
-        self.assertIn("Array.isArray(", apex)
+        # Standalone new-portal-v2/eschaton/ was retired and consolidated into
+        # new-portal-v2/nephis/ (public portal) and examples/console/ (customer console).
+        self.assertFalse(
+            (REPO_ROOT / "new-portal-v2/eschaton").exists(),
+            "Retired new-portal-v2/eschaton portal should not exist",
+        )
+        nephis_docs = (REPO_ROOT / "new-portal-v2/nephis/docs.html").read_text(encoding="utf-8")
+        self.assertNotIn('"suite": "Void"', nephis_docs)
+        console_api = (REPO_ROOT / "examples/console/src/api/eschatonApi.ts").read_text(encoding="utf-8")
+        self.assertIn("/v1/languages", console_api)
 
 
 if __name__ == "__main__":

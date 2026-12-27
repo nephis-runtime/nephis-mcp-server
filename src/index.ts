@@ -264,7 +264,7 @@ Common Tool Workflows:
 ` +
       `  Execution:      eschaton_preflight_check, eschaton_execute_routed, eschaton_dbms_eval
 ` +
-      `  Course Labs:    thanaton_create_lab_branch, thanaton_reset_lab_branch, thanaton_grade_lab_branch, thanaton_freeze_lab_branch, nephis_autofreeze, mnemon_warm_schema_pool, mnemon_schema_pool_status
+      `  Course Labs:    thanaton_create_lab_branch, thanaton_delete_lab_branch, thanaton_reset_lab_branch, thanaton_grade_lab_branch, thanaton_freeze_lab_branch, nephis_autofreeze, mnemon_warm_schema_pool, mnemon_schema_pool_status
 ` +
       `
 Error Contract:

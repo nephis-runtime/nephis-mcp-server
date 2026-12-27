@@ -102,6 +102,7 @@ export type {
   CreateBranchOptions,
   CreateLabBranchOptions,
   BranchCreateResult,
+  BranchDeleteResult,
   LabResetOptions,
   LabResetResult,
   FrontendMode,
